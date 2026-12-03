@@ -1,12 +1,10 @@
-use std::ops::ControlFlow;
-
 use crate::{
     cli::GengCli,
     env::Env,
     graph::Graph,
     level_data::LevelData,
     nauty::{
-        NautyCounter, OptionBlk, Set, SetTrait, StatBlk, graph, nauty,
+        OptionBlk, Set, SetTrait, StatBlk, graph, nauty,
         partition_nest::partition::{Partition, cell_mut::SplitResult},
     },
 };
@@ -459,6 +457,47 @@ fn d_dlow(n: usize, deg: Vec<usize>, dmax: usize, dcrit: Option<usize>) -> (usiz
     }
     (d, dlow)
 }
+
+// pub fn refinexx(
+//     g: &graph::Graph,
+//     mut partition: Partition,
+//     mut active: Vec<CellMut>,
+//     goodret: bool,
+//     code: &mut isize,
+// ) -> Partition {
+//     let n = g.n();
+//     if n == 1 {
+//         *code = 1;
+//         return partition;
+//     }
+//     *code = 0;
+//     while !partition.is_discrete() && !active.is_empty() {
+//         (partition, active) = refine1(g, partition, active);
+//     }
+//     partition
+// }
+
+// pub fn refine1<'a>(
+//     g: &graph::Graph,
+//     mut partition: Partition,
+//     mut active: Vec<CellMut<'a>>,
+// ) -> (Partition, Vec<CellMut<'a>>) {
+//     let splitter = active.pop().unwrap();
+//     if splitter.is_discrete() {
+//         let gptr = &g.0[splitter[0]];
+//         let mut cells = partition.cells_mut();
+//         while let Some(cell) = cells.next() {
+//             if cell.len() == 1 {
+//                 continue;
+//             }
+//             if let Some((_, second_new_cell)) = cell.split_trivialx(gptr) {
+//                 active.push(second_new_cell);
+//             }
+//         }
+//     }
+
+//     (partition, active)
+// }
 
 /*****************************************************************************
 *                                                                            *
