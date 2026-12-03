@@ -136,7 +136,7 @@ pub fn refine_nest(
                 if cell.len() == 1 {
                     continue;
                 }
-                match cell.split_from_splitters(&splitters, g) {
+                match cell.split_from_splitters_set(&splitters, g) {
                     SplitResult::Const(bmin) => {
                         longcode = mash(longcode, bmin + cell.partition_index(0));
                         continue;

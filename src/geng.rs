@@ -508,7 +508,7 @@ pub fn refinex(
                 if cell.len() == 1 {
                     continue;
                 }
-                match cell.split_from_splitters(&splitters, g) {
+                match cell.split_from_splitters_set(&splitters, g) {
                     SplitResult::Const(_bmin) => {
                         continue;
                     }

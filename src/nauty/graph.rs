@@ -332,6 +332,10 @@ impl Graph {
         }
         Some(invar)
     }
+
+    fn splitters_count(&self, splitters: &Set, i: usize) -> usize {
+        (splitters.clone() & self.0[i].clone()).count_ones()
+    }
 }
 
 #[cfg(test)]

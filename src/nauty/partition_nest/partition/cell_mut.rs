@@ -38,6 +38,10 @@ impl<'a> CellMut<'a> {
         self.cell_lab.len()
     }
 
+    pub fn is_discrete(&self) -> bool {
+        self.len() == 1
+    }
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.cell_lab.is_empty()
@@ -92,6 +96,36 @@ impl<'a> CellMut<'a> {
             self.raw_split(i - 1);
         }
         i
+    }
+
+    pub fn split_trivialx(mut self, splitter_neighbours: &Set) -> Option<(Self, Self)> {
+        let i = self.partition_in_place_orig(splitter_neighbours);
+        if i == 0 || i == self.len() {
+            return None;
+        }
+        self.raw_split(i - 1);
+        let Self {
+            level,
+            first_lab_index,
+            cell_lab,
+            cell_ptn,
+        } = self;
+        let (first_cell_lab, second_cell_lab) = cell_lab.split_at_mut(i);
+        let (first_cell_ptn, second_cell_ptn) = cell_ptn.split_at_mut(i);
+        Some((
+            Self {
+                level,
+                first_lab_index,
+                cell_lab: first_cell_lab,
+                cell_ptn: first_cell_ptn,
+            },
+            Self {
+                level,
+                first_lab_index: first_lab_index + i,
+                cell_lab: second_cell_lab,
+                cell_ptn: second_cell_ptn,
+            },
+        ))
     }
 
     pub fn iter(&self) -> std::slice::Iter<'_, usize> {
@@ -174,12 +208,24 @@ impl<'a> CellMut<'a> {
         (splitters.clone() & g.0[i].clone()).count_ones()
     }
 
-    pub fn split_from_splitters(&mut self, splitters: &Set, g: &graph::Graph) -> SplitResult {
-        let f_results = self.get_f_results(|i: &usize| self.splitters_count(splitters, g, *i));
-        if let Some(value) = f_results.is_const() {
+    /// `splitters` is a `Set` with bits on corresponding to the vertices of a cell.
+    /// Split `self` into several `CellMut`s by the number of neighbours in `splitters`.
+    pub fn split_from_splitters_set(&mut self, splitters: &Set, g: &graph::Graph) -> SplitResult {
+        let count_results = self.get_f_results(|i: &usize| self.splitters_count(splitters, g, *i));
+        if let Some(value) = count_results.is_const() {
             return SplitResult::Const(value);
         }
-        self.split_from_f_results(f_results)
+        self.split_from_f_results(count_results)
+    }
+
+    /// Split `self` into several `CellMut`s by the number of neighbours in `splitter`.
+    pub fn split_from_splitter_cell(&mut self, splitter: &Cell, g: &graph::Graph) -> SplitResult {
+        let splitters = splitter.get_splitters();
+        let count_results = self.get_f_results(|i: &usize| self.splitters_count(&splitters, g, *i));
+        if let Some(value) = count_results.is_const() {
+            return SplitResult::Const(value);
+        }
+        self.split_from_f_results(count_results)
     }
 
     /*****************************************************************************
@@ -304,7 +350,7 @@ mod test {
         let mut cells_mut = partition.cells_mut();
         let mut cell_mut = cells_mut.nth(2).unwrap();
         let g = create_from_offsets(7, &[3, 4]);
-        cell_mut.split_from_splitters(&splitters, &g);
+        cell_mut.split_from_splitters_set(&splitters, &g);
         assert_eq!(partition.numcells(), 4);
         assert_eq!(
             partition.nest.clone(),
