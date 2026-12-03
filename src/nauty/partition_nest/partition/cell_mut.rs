@@ -211,7 +211,7 @@ impl<'a> CellMut<'a> {
     /// `splitters` is a `Set` with bits on corresponding to the vertices of a cell.
     /// Split `self` into several `CellMut`s by the number of neighbours in `splitters`.
     pub fn split_from_splitters_set(&mut self, splitters: &Set, g: &graph::Graph) -> SplitResult {
-        let count_results = self.get_f_results(|i: &usize| self.splitters_count(splitters, g, *i));
+        let count_results = self.get_f_results(|i: &usize| g.splitters_count(splitters, *i));
         if let Some(value) = count_results.is_const() {
             return SplitResult::Const(value);
         }
@@ -221,7 +221,7 @@ impl<'a> CellMut<'a> {
     /// Split `self` into several `CellMut`s by the number of neighbours in `splitter`.
     pub fn split_from_splitter_cell(&mut self, splitter: &Cell, g: &graph::Graph) -> SplitResult {
         let splitters = splitter.get_splitters();
-        let count_results = self.get_f_results(|i: &usize| self.splitters_count(&splitters, g, *i));
+        let count_results = self.get_f_results(|i: &usize| g.splitters_count(&splitters, *i));
         if let Some(value) = count_results.is_const() {
             return SplitResult::Const(value);
         }
