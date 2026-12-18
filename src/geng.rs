@@ -4,7 +4,9 @@ use crate::{
     graph::Graph,
     level_data::LevelData,
     nauty::{
-        OptionBlk, Set, SetTrait, StatBlk, graph, nauty,
+        OptionBlk, Set, SetTrait, StatBlk,
+        active::Active,
+        graph, nauty,
         partition_nest::partition::{Partition, cell_mut::SplitResult},
     },
 };
@@ -458,46 +460,91 @@ fn d_dlow(n: usize, deg: Vec<usize>, dmax: usize, dcrit: Option<usize>) -> (usiz
     (d, dlow)
 }
 
-// pub fn refinexx(
-//     g: &graph::Graph,
-//     mut partition: Partition,
-//     mut active: Vec<CellMut>,
-//     goodret: bool,
-//     code: &mut isize,
-// ) -> Partition {
-//     let n = g.n();
-//     if n == 1 {
-//         *code = 1;
-//         return partition;
-//     }
-//     *code = 0;
-//     while !partition.is_discrete() && !active.is_empty() {
-//         (partition, active) = refine1(g, partition, active);
-//     }
-//     partition
-// }
+pub fn refinexx(
+    g: &graph::Graph,
+    partition: &mut Partition,
+    active: &mut Active,
+    goodret: bool,
+    code: &mut isize,
+) {
+    let n = g.n();
+    if n == 1 {
+        *code = 1;
+        return;
+    }
+    *code = 0;
+    while !partition.is_discrete() && !active.is_empty() {
+        let b = refine1(g, partition, active, goodret, code);
+        if b {
+            return;
+        }
+    }
+}
 
-// pub fn refine1<'a>(
-//     g: &graph::Graph,
-//     mut partition: Partition,
-//     mut active: Vec<CellMut<'a>>,
-// ) -> (Partition, Vec<CellMut<'a>>) {
-//     let splitter = active.pop().unwrap();
-//     if splitter.is_discrete() {
-//         let gptr = &g.0[splitter[0]];
-//         let mut cells = partition.cells_mut();
-//         while let Some(cell) = cells.next() {
-//             if cell.len() == 1 {
-//                 continue;
-//             }
-//             if let Some((_, second_new_cell)) = cell.split_trivialx(gptr) {
-//                 active.push(second_new_cell);
-//             }
-//         }
-//     }
-
-//     (partition, active)
-// }
+pub fn refine1(
+    g: &graph::Graph,
+    partition: &mut Partition,
+    active: &mut Active,
+    goodret: bool,
+    code: &mut isize,
+) -> bool {
+    let n = g.n();
+    let (cells, splitter) = partition.splitter_cells_mut(active.pop().unwrap());
+    if splitter.is_discrete() {
+        let gptr = &g.0[splitter[0]];
+        for mut cell in cells {
+            if cell.len() == 1 {
+                continue;
+            }
+            let i = cell.split_trivial(gptr);
+            if i > 0 && i < cell.len() {
+                active.push(i);
+            }
+        }
+    } else {
+        for mut cell in cells {
+            if cell.len() == 1 {
+                continue;
+            }
+            match cell.split_from_splitter_cell(&splitter, g) {
+                SplitResult::Const(_bmin) => {
+                    continue;
+                }
+                SplitResult::Split { cells_indices, .. } => {
+                    for &c1 in &cells_indices[..(cells_indices.len() - 1)] {
+                        if c1 != 0 {
+                            active.push(cell.partition_index(c1));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if partition.nest.get_ptn(n - 2) == 0 {
+        if partition[n - 1] == n - 1 {
+            *code = 1;
+            if goodret {
+                return true;
+            }
+        } else {
+            *code = -1;
+            return true;
+        }
+    } else {
+        let mut i = n - 1;
+        loop {
+            if partition[i] == n - 1 {
+                break;
+            }
+            i -= 1;
+            if partition.nest.get_ptn(i) == 0 {
+                *code = -1;
+                return true;
+            }
+        }
+    }
+    false
+}
 
 /*****************************************************************************
 *                                                                            *
@@ -627,6 +674,42 @@ mod tests {
         let mut partition = Partition::new(nest, level);
         assert_eq!(partition.numcells(), expected_numcells_before);
         refinex(&g, &mut partition, &mut active, goodret, &mut code);
+        let expected_nest = PartitionNest::new(expected_lab.to_vec(), expected_ptn.to_vec());
+        let expected_partition = Partition::new(expected_nest, level);
+        assert_eq!(partition, expected_partition);
+        assert_eq!(partition.numcells(), expected_numcells_after);
+        assert_eq!(code, expected_code);
+    }
+
+    #[test_case(Graph::from_edges(7, &[(0, 5),(0, 6),(1, 6)]), &[1,2,3,4,5,0,6], &[1,1,1,1,0,1,0], 0, 2, u32_to_bitvec(2214592512, 7), false, 0, &[2,3,4,1,5,0,6], &[1,1,0,1,0,1,0], 3, 0; "F?AE?")]
+    #[test_case(Graph::from_edges(7, &[(0, 6)]), &[1,2,3,4,5,0,6], &[1,1,1,1,0,1,0], 0, 2, u32_to_bitvec(2214592512, 7), true, 0, &[1,2,3,4,5,0,6], &[1,1,1,1,0,1,0], 2, 0; "F??C?")]
+    #[test_case(Graph::from_edges(6, &[(0, 5)]), &[1,2,3,4,5,0], &[1,1,1,0,1,0], 0, 2, u32_to_bitvec(2281701376, 6), false, 0, &[1,2,3,4,5,0], &[1,1,1,0,1,0], 2, 0; "E?A?")]
+    #[test_case(Graph::no_edge(3), &[2,1,0], &[1,1,0], 0, 1, u32_to_bitvec(2147483648, 3), false, 1, &[2,1,0], &[1,1,0], 1, 0; "B?")]
+    #[test_case(Graph::no_edge(2), &[1,0], &[1,0], 0, 1, u32_to_bitvec(2147483648, 2), false, 32767, &[1,0], &[1,0], 1, 0)]
+    #[allow(clippy::too_many_arguments)]
+    fn test_refinexx(
+        g: graph::Graph,
+        lab: &[usize],
+        ptn: &[usize],
+        level: usize,
+        expected_numcells_before: usize,
+        //count: &[usize],
+        active: BitVec<usize, Msb0>,
+        goodret: bool,
+        mut code: isize,
+        expected_lab: &[usize],
+        expected_ptn: &[usize],
+        expected_numcells_after: usize,
+        expected_code: isize,
+    ) {
+        println!("{}", g.to_matrix());
+        print!("{}", g.to_graph6());
+        let nest = PartitionNest::new(lab.to_vec(), ptn.to_vec());
+        let mut partition = Partition::new(nest, level);
+        println!("{}", partition);
+        assert_eq!(partition.numcells(), expected_numcells_before);
+        let mut active = Active(active);
+        refinexx(&g, &mut partition, &mut active, goodret, &mut code);
         let expected_nest = PartitionNest::new(expected_lab.to_vec(), expected_ptn.to_vec());
         let expected_partition = Partition::new(expected_nest, level);
         assert_eq!(partition, expected_partition);

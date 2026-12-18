@@ -3,17 +3,22 @@ use super::partition_nest_chunk_by::PartitionNestChunkBy;
 use crate::nauty::Set;
 use crate::nauty::partition_nest::partition::cell::Cell;
 use crate::nauty::partition_nest::partition::cell_mut::CellMut;
+use crate::nauty::partition_nest::partition::partition_splitter_cells_iter_mut::PartitionSplitterCellsIterMut;
 use crate::nauty::{NAUTY_INFINITY, SetTrait, graph};
 use bitvec::bitvec;
 use bitvec::order::Msb0;
+use std::fmt::Display;
 use std::mem::swap;
 use std::ops::Index;
+use std::writeln;
 
 pub mod cell;
 pub mod cell_mut;
 mod partition_cells_iter;
 mod partition_cells_iter_mut;
+mod partition_splitter_cells_iter_mut;
 mod partition_subset;
+mod splitter_cell_mut;
 
 #[derive(Default, PartialEq, Debug, Clone)]
 pub struct Partition {
@@ -59,6 +64,7 @@ impl Partition {
         end
     }
 
+    /// Set with bits on corresponding to the values of the cell starting at `start`
     pub fn get_splitters(&self, start: usize) -> Set {
         let mut set = bitvec![usize, Msb0; 0; self.nest.lab.len()];
         for i in start..=self.cell_end(start) {
@@ -83,6 +89,13 @@ impl Partition {
             partition: self,
             index: 0,
         }
+    }
+
+    pub fn splitter_cells_mut(
+        &mut self,
+        i: usize,
+    ) -> (PartitionSplitterCellsIterMut<'_>, CellMut<'_>) {
+        PartitionSplitterCellsIterMut::new(self, i)
     }
 
     pub fn non_singleton_starts(&self) -> Vec<usize> {
@@ -318,6 +331,13 @@ impl Index<usize> for Partition {
 
     fn index(&self, index: usize) -> &Self::Output {
         &self.nest.lab[index]
+    }
+}
+
+impl Display for Partition {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let l = self.level;
+        writeln!(f, "{l}:  {}", self.nest.partition_string(l))
     }
 }
 

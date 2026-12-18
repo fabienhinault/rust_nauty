@@ -6,6 +6,7 @@ use crate::{
         partition_nest::partition::cell::Cell,
     },
 };
+use bitvec::{bitvec, order::Msb0};
 use std::{
     iter::once,
     mem::swap,
@@ -218,9 +219,21 @@ impl<'a> CellMut<'a> {
         self.split_from_f_results(count_results)
     }
 
+    pub fn get_splitters(&self, n: usize) -> Set {
+        let mut set = bitvec![usize, Msb0; 0; n];
+        for i in self.cell_lab.iter() {
+            set.set(*i, true);
+        }
+        set
+    }
+
     /// Split `self` into several `CellMut`s by the number of neighbours in `splitter`.
-    pub fn split_from_splitter_cell(&mut self, splitter: &Cell, g: &graph::Graph) -> SplitResult {
-        let splitters = splitter.get_splitters();
+    pub fn split_from_splitter_cell(
+        &mut self,
+        splitter: &CellMut,
+        g: &graph::Graph,
+    ) -> SplitResult {
+        let splitters = splitter.get_splitters(g.n());
         let count_results = self.get_f_results(|i: &usize| g.splitters_count(&splitters, *i));
         if let Some(value) = count_results.is_const() {
             return SplitResult::Const(value);
