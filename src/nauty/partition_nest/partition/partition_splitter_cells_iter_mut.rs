@@ -19,6 +19,8 @@ impl<'a> PartitionSplitterCellsIterMut<'a> {
         let (lab_slice_cell, lab_slice_after) = lab_tail.split_at_mut(end - i + 1);
         let (ptn_slice_before, ptn_tail) = partition.nest.ptn.split_at_mut(i);
         let (ptn_slice_cell, ptn_slice_after) = ptn_tail.split_at_mut(end - i + 1);
+        assert_eq!(lab_slice_before.len(), ptn_slice_before.len());
+        assert_eq!(lab_slice_after.len(), ptn_slice_after.len());
         (
             Self {
                 lab_slice_before,
@@ -54,6 +56,8 @@ impl<'a> Iterator for PartitionSplitterCellsIterMut<'a> {
                 self.ptn_slice_after = ptn_tail;
                 let index_after = self.index_after;
                 self.index_after += len;
+                assert_eq!(self.lab_slice_before.len(), self.ptn_slice_before.len());
+                assert_eq!(self.lab_slice_after.len(), self.ptn_slice_after.len());
                 Some(CellMut {
                     level: self.level,
                     cell_lab: lab_head,
@@ -69,6 +73,8 @@ impl<'a> Iterator for PartitionSplitterCellsIterMut<'a> {
             self.ptn_slice_before = ptn_tail;
             let index_before = self.index_before;
             self.index_before += len;
+            assert_eq!(self.lab_slice_before.len(), self.ptn_slice_before.len());
+            assert_eq!(self.lab_slice_after.len(), self.ptn_slice_after.len());
             Some(CellMut {
                 level: self.level,
                 cell_lab: lab_head,

@@ -18,7 +18,6 @@ mod partition_cells_iter;
 mod partition_cells_iter_mut;
 mod partition_splitter_cells_iter_mut;
 mod partition_subset;
-mod splitter_cell_mut;
 
 #[derive(Default, PartialEq, Debug, Clone)]
 pub struct Partition {

@@ -7,7 +7,10 @@ use crate::{
         OptionBlk, Set, SetTrait, StatBlk,
         active::Active,
         graph, nauty,
-        partition_nest::partition::{Partition, cell_mut::SplitResult},
+        partition_nest::{
+            PartitionNest,
+            partition::{Partition, cell_mut::SplitResult},
+        },
     },
 };
 use bitvec::prelude::BitVec;
@@ -86,9 +89,10 @@ impl Extender {
         if let Some(extra_zero_index) = nest.first_extra_zero() {
             active.set(extra_zero_index + 1, true);
         }
+        let mut active = Active(active);
         let mut code = 0;
         let mut partition = Partition { nest, level: 0 };
-        refinex(&gx, &mut partition, &mut active, false, &mut code);
+        refinexx(&gx, &mut partition, &mut active, false, &mut code);
         if code < 0 {
             return None;
         }
@@ -102,7 +106,7 @@ impl Extender {
             tc_level: 100,
             ..Default::default()
         };
-        active = BitVec::zeros(nx);
+        let active = BitVec::zeros(nx);
         let mut orbits: Vec<usize> = vec![];
         let mut h: Graph = Graph::no_edge(nx);
         let mut stats: StatBlk = StatBlk::default();
@@ -144,49 +148,14 @@ impl Extender {
             return Some(gx);
         }
         let mut nest = gx.degs_partition_nest();
-        let mut active = Set::zeros(nx);
-        active.set(0, true);
-        match nest.first_extra_zero() {
-            None => {
-                let invar = gx.distinvar();
-                match invar {
-                    None => return None,
-                    Some(invar) => {
-                        let j0 = nest.apply_distance_invariant(0, &invar);
-                        if j0 > 0 {
-                            if j0 == n {
-                                return Some(gx);
-                            }
-                            active.set(j0, true);
-                        }
-                    }
-                }
-            }
-            Some(extra_zero_index) => {
-                active.set(extra_zero_index + 1, true);
-                let mut vmax: Set = Set::zeros(nx);
-                for i in (extra_zero_index + 1)..nx {
-                    vmax.set(nest[i], true);
-                }
-                let mut gvs = vec![0; extra_zero_index + 1];
-                gvs.append(
-                    &mut ((extra_zero_index + 1)..nx)
-                        .map(|i| (gx[i].clone() & vmax.clone()).count_ones())
-                        .collect(),
-                );
-
-                let j0 = nest.apply_distance_invariant(extra_zero_index + 1, &gvs);
-                if j0 > 0 {
-                    if j0 == n {
-                        return Some(gx);
-                    }
-                    active.set(j0, true);
-                }
-            }
-        }
+        let active = match distance_invariant_active(&gx, &mut nest) {
+            Ok(active) => active,
+            Err(value) => return value.then_some(gx),
+        };
+        let mut active = Active(active);
         let mut code = 0;
         let mut partition = Partition { nest, level: 0 };
-        refinex(&gx, &mut partition, &mut active, false, &mut code);
+        refinexx(&gx, &mut partition, &mut active, false, &mut code);
         if code < 0 {
             return None;
         }
@@ -201,7 +170,7 @@ impl Extender {
             userautomproc: Some(data),
             ..Default::default()
         };
-        active = BitVec::zeros(nx);
+        let active = BitVec::zeros(nx);
         let mut orbits: Vec<usize> = vec![];
         let mut h: Graph = Graph::no_edge(nx);
         let mut stats: StatBlk = StatBlk::default();
@@ -294,6 +263,49 @@ impl Extender {
             extender: self,
         })
     }
+}
+
+fn distance_invariant_active(gx: &Graph, nest: &mut PartitionNest) -> Result<Set, bool> {
+    let nx = gx.n();
+    let n = nx - 1;
+    let mut active = Set::zeros(nx);
+    active.set(0, true);
+    match nest.first_extra_zero() {
+        None => {
+            let invar = gx.distinvar();
+            match invar {
+                None => return Err(false),
+                Some(invar) => {
+                    let j0 = nest.apply_distance_invariant(0, &invar);
+                    if j0 > 0 {
+                        if j0 == n {
+                            return Err(true);
+                        }
+                        active.set(j0, true);
+                    }
+                }
+            }
+        }
+        Some(extra_zero_index) => {
+            active.set(extra_zero_index + 1, true);
+            let mut vmax: Set = Set::zeros(nx);
+            for i in (extra_zero_index + 1)..nx {
+                vmax.set(nest[i], true);
+            }
+            let qvs =
+                gx.0.iter()
+                    .map(|gx_i| (gx_i.clone() & vmax.clone()).count_ones())
+                    .collect_vec();
+            let j0 = nest.apply_distance_invariant(extra_zero_index + 1, &qvs);
+            if j0 > 0 {
+                if j0 == n {
+                    return Err(true);
+                }
+                active.set(j0, true);
+            }
+        }
+    }
+    Ok(active)
 }
 
 struct ExtendStepper<'a> {
