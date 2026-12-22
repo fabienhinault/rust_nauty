@@ -13,8 +13,9 @@ use crate::{
 };
 use bitvec::{bitvec, order::Msb0, vec::BitVec};
 use itertools::Itertools;
+use std::fmt::{Debug, Write};
 
-#[derive(Default, PartialEq, Debug, Clone)]
+#[derive(Default, PartialEq, Clone)]
 pub struct Graph(pub Vec<BitVec<usize, Msb0>>);
 
 impl Graph {
@@ -141,30 +142,6 @@ impl Graph {
             "\n".to_owned(),
         )
         .collect()
-    }
-
-    pub(crate) fn from_graph6(g6: String) -> Result<Self, G6Error> {
-        let mut iter: std::slice::Iter<'_, u8> = g6.as_bytes().iter();
-        let n = graph_size(&mut iter)?;
-        let mut g = Self::no_edge(n);
-        let mut g6_char = G6Char::try_from(*iter.next().ok_or(G6Error())?)?;
-        for i_row in 1..n {
-            for i_other_vertex in 0..i_row {
-                if g6_char.is_empty() {
-                    g6_char = G6Char::try_from(*iter.next().ok_or(G6Error())?)?;
-                }
-                if g6_char.pop_front() {
-                    g.0[i_row].set(i_other_vertex, true);
-                    g.0[i_other_vertex].set(i_row, true);
-                }
-            }
-        }
-        Ok(g)
-    }
-
-    pub(crate) fn from_u32(input: &[u32]) -> Self {
-        let n = input.len();
-        Graph(input.iter().map(|&u| u32_to_bitvec(u, n)).collect())
     }
 
     pub fn canonise(&self) -> Self {
@@ -338,12 +315,44 @@ impl Graph {
     }
 }
 
+impl Debug for Graph {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.to_graph6())?;
+        f.write_str(&self.to_matrix())?;
+        f.write_char('\n')
+    }
+}
 #[cfg(test)]
 mod test {
-    use std::assert_eq;
-
     use super::*;
     use bitvec::bitvec;
+    use std::assert_eq;
+
+    impl Graph {
+        pub(crate) fn from_graph6(g6: String) -> Result<Self, G6Error> {
+            let mut iter: std::slice::Iter<'_, u8> = g6.as_bytes().iter();
+            let n = graph_size(&mut iter)?;
+            let mut g = Self::no_edge(n);
+            let mut g6_char = G6Char::try_from(*iter.next().ok_or(G6Error())?)?;
+            for i_row in 1..n {
+                for i_other_vertex in 0..i_row {
+                    if g6_char.is_empty() {
+                        g6_char = G6Char::try_from(*iter.next().ok_or(G6Error())?)?;
+                    }
+                    if g6_char.pop_front() {
+                        g.0[i_row].set(i_other_vertex, true);
+                        g.0[i_other_vertex].set(i_row, true);
+                    }
+                }
+            }
+            Ok(g)
+        }
+
+        pub(crate) fn from_u32(input: &[u32]) -> Self {
+            let n = input.len();
+            Graph(input.iter().map(|&u| u32_to_bitvec(u, n)).collect())
+        }
+    }
 
     #[test]
     fn test_push() {

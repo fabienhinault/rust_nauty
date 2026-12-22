@@ -656,7 +656,8 @@ pub fn refinex(
 mod tests {
     use super::*;
     use crate::nauty::{partition_nest::PartitionNest, u32_to_bitvec};
-    use bitvec::{order::Msb0, vec::BitVec};
+    use bitvec::{bitvec, order::Msb0, vec::BitVec};
+    use itertools::assert_equal;
     use test_case::test_case;
 
     #[test_case(Graph::from_edges(7, &[(0, 5),(0, 6),(1, 6)]), &[1,2,3,4,5,0,6], &[1,1,1,1,0,1,0], 0, 2, u32_to_bitvec(2214592512, 7), false, 0, &[2,3,4,1,5,0,6], &[1,1,0,1,0,1,0], 3, 0; "F?AE?")]
@@ -727,5 +728,12 @@ mod tests {
         assert_eq!(partition, expected_partition);
         assert_eq!(partition.numcells(), expected_numcells_after);
         assert_eq!(code, expected_code);
+    }
+
+    #[test_case(Graph::from_edges(4, &[(0, 3)]), bitvec![usize, Msb0; 1, 0, 1, 0]; "CC")]
+    fn test_distance_invariant_active(gx: Graph, expected_active: Set) {
+        let mut nest = gx.degs_partition_nest();
+        let active = distance_invariant_active(&gx, &mut nest).unwrap();
+        assert_eq!(active, expected_active);
     }
 }

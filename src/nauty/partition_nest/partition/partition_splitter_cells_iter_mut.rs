@@ -13,7 +13,7 @@ pub struct PartitionSplitterCellsIterMut<'a> {
 }
 
 impl<'a> PartitionSplitterCellsIterMut<'a> {
-    pub fn new(partition: &'a mut Partition, i: usize) -> (Self, CellMut) {
+    pub fn new(partition: &'a mut Partition, i: usize) -> (Self, CellMut<'a>) {
         let end = partition.cell_end(i);
         let (lab_slice_before, lab_tail) = partition.nest.lab.split_at_mut(i);
         let (lab_slice_cell, lab_slice_after) = lab_tail.split_at_mut(end - i + 1);

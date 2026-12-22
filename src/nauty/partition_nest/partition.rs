@@ -17,7 +17,6 @@ pub mod cell_mut;
 mod partition_cells_iter;
 mod partition_cells_iter_mut;
 mod partition_splitter_cells_iter_mut;
-mod partition_subset;
 
 #[derive(Default, PartialEq, Debug, Clone)]
 pub struct Partition {
@@ -149,12 +148,10 @@ impl Partition {
         let mut neighbours_counts: Vec<usize> = vec![0; non_singleton_cells.len()];
         for v2 in 1..non_singleton_cells.len() {
             let workset = non_singleton_cells[v2].to_set();
-            println!("{workset:?}");
             for v1 in 0..v2 {
                 // Q why do we test only the first vertex of non_singleton_cells[v1]?
                 let first_cell_index = non_singleton_cells[v1][0];
                 let gp = &g.0[first_cell_index];
-                println!("{gp:?}");
                 let set1 = workset.clone() & gp.clone();
                 let set2 = workset.clone() & !gp.clone();
                 if set1.any() && set2.any() {
